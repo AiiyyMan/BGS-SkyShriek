@@ -1,0 +1,6 @@
+skyshriek
+skyshriek-sdl
+skyshriek-headless
+test_core
+*.o
+*.ppm

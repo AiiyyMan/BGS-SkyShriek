@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Sky Shriek
+Exec=/usr/share/APPLaunch/bin/skyshriek
+Terminal=false
+Icon=share/images/skyshriek_100.png
+Type=Application
