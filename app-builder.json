@@ -1,0 +1,32 @@
+{
+  "package_name": "skyshriek",
+  "version": "0.1.0",
+  "app_name": "Sky Shriek",
+  "bin_name": "skyshriek",
+  "description": "A shouting game: your voice flies the bird",
+  "store": {
+    "summary": "A shouting game for kids: shout to fly the bird up, hush to glide down",
+    "description": "Sky Shriek is flown with your voice. Shout and the bird climbs, go quiet and it glides down. Fly through the gap between each storm cloud and tower to collect its star.\n\nMade for young children (around five and up): a bump only loses that one star, every flight reaches the finish flag, and a round lasts about half a minute. Six levels, each a little narrower and faster.\n\nThe first time, the game listens to the quiet room and then to the player's loudest roar, so a firm voice is enough to fly: no screaming needed. Any key also works as a shout, so it can be played without a microphone.\n\nThe game makes no sound of its own, so the speaker never flies the bird. Everything runs on the device; no audio leaves it.",
+    "categories": ["Games", "Education"],
+    "screenshots": [
+      "store/screenshots/1-flying.png",
+      "store/screenshots/2-roar.png",
+      "store/screenshots/3-stars.png",
+      "store/screenshots/4-levels.png"
+    ],
+    "icon": "store/icon.png",
+    "license": "MIT",
+    "source_repo": "https://github.com/AiiyyMan/bgs-skyshriek",
+    "author": { "github": "AiiyyMan", "display_name": "AiiyyMan" },
+    "share_code": "SHRK",
+    "permissions": {
+      "camera": false,
+      "microphone": true,
+      "imu": false,
+      "network": false,
+      "additional_hardware": false,
+      "background_service": false,
+      "external_display": false
+    }
+  }
+}

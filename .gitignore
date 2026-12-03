@@ -4,3 +4,4 @@ skyshriek-headless
 test_core
 *.o
 *.ppm
+build/

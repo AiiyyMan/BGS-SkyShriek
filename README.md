@@ -39,7 +39,11 @@ On the CardputerZero:
 
     make
     ./skyshriek              # try it from a terminal
-    sudo make install        # add it to the launcher's app list
+    sudo make install        # put it in the launcher's main menu, with its icon
+
+After `sudo make install`, Sky Shriek appears in the main menu like any other
+app, so there is no need to go through the terminal again. `sudo make
+uninstall` takes it out.
 
 It needs only a C compiler and `arecord` (from `alsa-utils`, part of the
 stock system). The game reads the microphone by running `arecord` and taking
@@ -47,6 +51,31 @@ its output down a pipe.
 
 On a PC or Mac, `make sdl` builds a windowed preview that uses the computer's
 microphone (needs SDL2). `make test` runs the loudness and flight-rule tests.
+
+## Publishing to the CardputerZero app store
+
+The store listing is in `app-builder.json` (its `store` section), with the
+icon and screenshots in `store/`. `python3 assets/make_icon.py` redraws both
+icons.
+
+Build the package on the CardputerZero itself, so the program inside is made
+for its processor:
+
+    make deb                 # makes build/skyshriek_0.1.0_arm64.deb
+
+Then publish it with M5Stack's `czdev` tool, from this folder:
+
+    git clone https://github.com/CardputerZero/CardputerZero-AppBuilder ~/AppBuilder
+    ~/AppBuilder/czdev login     # once: shows a code to enter on github.com
+    ~/AppBuilder/czdev publish   # checks the package and opens a pull request
+
+`czdev publish` prints a link to a pull request. For a first release, the
+store's maintainers want a short video of the game running on a real device,
+posted as a comment on that pull request; they merge it after watching.
+
+For a new version, raise `version` in `app-builder.json` and `VERSION` in the
+Makefile together, then `make deb` and `czdev publish` again. Updates are
+merged automatically once the checks pass.
 
 ## If the microphone does not work
 
@@ -87,3 +116,4 @@ real voice.
 | `src/plat_fb.c` | CardputerZero: framebuffer, keyboard, `arecord` |
 | `src/plat_sdl.c` | desktop preview |
 | `src/plat_headless.c` | scripted keys and a pretend voice, for screenshots |
+| `app-builder.json`, `store/` | the app store listing |

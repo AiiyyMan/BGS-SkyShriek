@@ -5,6 +5,7 @@
 #   sudo make uninstall remove it again
 #   make test     run the loudness and flight-rule tests
 #   make headless build the scripted screenshot driver
+#   make deb      build the app store package (build/skyshriek_VERSION_arm64.deb)
 
 CC      ?= cc
 CFLAGS  ?= -O2
@@ -46,7 +47,38 @@ uninstall:
 	$(RM) $(APPLAUNCH)/bin/skyshriek $(APPLAUNCH)/applications/skyshriek.desktop \
 		$(APPLAUNCH)/share/images/skyshriek_100.png
 
+# The app store installs this package. Build it on the CardputerZero itself,
+# so the program inside is made for its processor. VERSION must match
+# app-builder.json.
+VERSION ?= 0.1.0
+ARCH    ?= $(shell dpkg --print-architecture)
+PKG     := build/pkg
+
+deb: skyshriek
+	$(RM) -r $(PKG)
+	install -D -m 755 skyshriek $(PKG)/usr/share/APPLaunch/bin/skyshriek
+	install -D -m 644 assets/skyshriek_100.png \
+		$(PKG)/usr/share/APPLaunch/share/images/skyshriek_100.png
+	install -D -m 644 skyshriek.desktop \
+		$(PKG)/usr/share/APPLaunch/applications/skyshriek.desktop
+	mkdir -p $(PKG)/DEBIAN
+	printf '%s\n' \
+		'Package: skyshriek' \
+		'Version: $(VERSION)' \
+		'Architecture: $(ARCH)' \
+		'Maintainer: AiiyyMan <aiiyyman@users.noreply.github.com>' \
+		'Depends: alsa-utils' \
+		'Section: APPLaunch' \
+		'Priority: optional' \
+		'Homepage: https://github.com/AiiyyMan/bgs-skyshriek' \
+		'Description: Sky Shriek, a shouting game for the CardputerZero' \
+		' Shout to fly the bird up, hush to glide down.' \
+		> $(PKG)/DEBIAN/control
+	dpkg-deb --root-owner-group -b $(PKG) build/skyshriek_$(VERSION)_$(ARCH).deb
+	$(RM) -r $(PKG)
+
 clean:
 	$(RM) skyshriek skyshriek-sdl skyshriek-headless test_core
+	$(RM) -r build
 
-.PHONY: all sdl headless test clean install uninstall
+.PHONY: all sdl headless test clean install uninstall deb
