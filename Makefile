@@ -47,8 +47,9 @@ uninstall:
 	$(RM) $(APPLAUNCH)/bin/skyshriek $(APPLAUNCH)/applications/skyshriek.desktop \
 		$(APPLAUNCH)/share/images/skyshriek_100.png
 
-# The app store installs this package. Build it on the CardputerZero itself,
-# so the program inside is made for its processor. VERSION must match
+# The app store installs this package. GitHub Actions builds it for the
+# device (make deb CC=aarch64-linux-gnu-gcc ARCH=arm64); built on the
+# CardputerZero itself, plain "make deb" works too. VERSION must match
 # app-builder.json.
 VERSION ?= 0.1.0
 ARCH    ?= $(shell dpkg --print-architecture)
