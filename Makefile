@@ -71,7 +71,7 @@ deb: skyshriek
 		'Depends: alsa-utils' \
 		'Section: APPLaunch' \
 		'Priority: optional' \
-		'Homepage: https://github.com/AiiyyMan/bgs-skyshriek' \
+		'Homepage: https://github.com/AiiyyMan/BGS-SkyShriek' \
 		'Description: Sky Shriek, a shouting game for the CardputerZero' \
 		' Shout to fly the bird up, hush to glide down.' \
 		> $(PKG)/DEBIAN/control
