@@ -51,7 +51,7 @@ uninstall:
 # device (make deb CC=aarch64-linux-gnu-gcc ARCH=arm64); built on the
 # CardputerZero itself, plain "make deb" works too. VERSION must match
 # app-builder.json.
-VERSION ?= 0.1.0
+VERSION ?= 0.1.1
 ARCH    ?= $(shell dpkg --print-architecture)
 PKG     := build/pkg
 

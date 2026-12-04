@@ -54,6 +54,16 @@ static void test_mic(void)
     tone(&m, 10, 0, MIC_RATE / 4);
     CHECK(m.db < -50.0f);
 
+    /* a saved tuning is checked against the room as it is now */
+    mic_init(&m);
+    CHECK(mic_calibrate(&m, -60, -20));
+    CHECK(mic_check(&m, -60) == MIC_FITS);
+    CHECK(mic_check(&m, -57) == MIC_FITS);       /* a slightly busier room */
+    CHECK(mic_check(&m, -70) == MIC_FITS);       /* a slightly quieter one */
+    CHECK(mic_check(&m, -45) == MIC_TOO_NOISY);  /* would fly by itself */
+    CHECK(mic_level_of(&m, -45) > 0);
+    CHECK(mic_check(&m, -80) == MIC_TOO_QUIET);  /* mic turned down */
+
     /* quiet room and roar map to 0 and 1, and rise in between */
     mic_init(&m);
     CHECK(!mic_calibrate(&m, -40, -30)); /* too close together */

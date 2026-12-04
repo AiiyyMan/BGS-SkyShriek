@@ -22,6 +22,17 @@ loudest roar ("ROAR!"). After that, "quiet" and "loud" mean *this* player in
 reaches most of the way up. Press `M` on the title screen to do it again for
 another child or a noisier room.
 
+The game remembers this in its save file, and checks it every time it
+starts: the title screen listens to the room for about two seconds. If the
+quiet room alone would now fly the bird, if the room is far quieter than
+when it was tuned (the microphone may have been turned down), or if the game
+is hearing a different microphone, it shows "THE MIC SOUNDS NEW" and listens
+to the quiet room and the roar again before the next flight. The stars are
+kept. Pressing `Enter` straight away just waits for the check to finish.
+
+If the roar can't be told apart from the room ("TOO QUIET"), `Space` flies
+with the keys instead, so the game can never get stuck on that screen.
+
 ## Keys
 
 | Screen | Keys |
@@ -61,7 +72,7 @@ icons.
 Build the package on the CardputerZero itself, so the program inside is made
 for its processor:
 
-    make deb                 # makes build/skyshriek_0.1.0_arm64.deb
+    make deb                 # makes build/skyshriek_VERSION_arm64.deb
 
 Then publish it with M5Stack's `czdev` tool, from this folder:
 
@@ -89,6 +100,10 @@ the bar should move when you speak.
   and then the first four sound cards.
 - **The bar barely moves**: the capture volume may be low or muted. Open
   `alsamixer`, press `F4` for capture, and raise it.
+- **The bird climbs by itself, or needs shouting**: the saved tuning no
+  longer fits. The game normally notices and asks again; press `M` and
+  `Enter` to do it by hand, or delete `~/.skyshriek_save` (this also clears
+  the stars).
 - **"TOO LOUD FOR THE MIC"** shows often: lower the capture volume a little
   in `alsamixer`, or hold the device further away.
 

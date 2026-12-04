@@ -69,3 +69,12 @@ int mic_calibrate(Mic *m, float floor_db, float roar_db)
     m->calibrated = 1;
     return 1;
 }
+
+int mic_check(const Mic *m, float room_db)
+{
+    if (mic_level_of(m, room_db) > 0.05f)
+        return MIC_TOO_NOISY;
+    if (room_db < m->floor_db - 15.0f)
+        return MIC_TOO_QUIET;
+    return MIC_FITS;
+}

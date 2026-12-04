@@ -28,4 +28,14 @@ float mic_level(const Mic *m);
 /* 0 if the two are too close together to play with. */
 int mic_calibrate(Mic *m, float floor_db, float roar_db);
 
+/* Whether a saved tuning still fits a quiet room that now reads room_db
+ * (the quietest moment of a short listen): */
+enum {
+    MIC_FITS,      /* it still fits */
+    MIC_TOO_NOISY, /* the room alone would fly the bird */
+    MIC_TOO_QUIET  /* far quieter than when tuned: the mic may be turned down
+                      and the old roar out of reach */
+};
+int mic_check(const Mic *m, float room_db);
+
 #endif

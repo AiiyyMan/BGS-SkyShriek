@@ -1,6 +1,6 @@
 {
   "package_name": "skyshriek",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "app_name": "Sky Shriek",
   "bin_name": "skyshriek",
   "description": "A shouting game: your voice flies the bird",

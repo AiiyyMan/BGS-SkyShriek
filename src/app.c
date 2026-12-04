@@ -29,6 +29,20 @@ static int cal_phase, cal_t, cal_then_play;
 static float cal_floor, cal_roar;
 static float title_scroll;
 
+/* A saved tuning is checked each time the game starts: the title screen
+ * listens to the room for a moment, and if the tuning no longer fits it, or
+ * the game is hearing a different microphone, the player is asked to tune
+ * again before flying. */
+#define CHECK_FROM 15  /* frames to let the microphone settle first */
+#define CHECK_UNTIL 60 /* about two seconds at 30 fps */
+#define CHECK_GIVE_UP 150
+enum { CHK_NONE, CHK_LISTEN, CHK_DONE };
+static int chk = CHK_NONE, chk_t, chk_heard, chk_then_play;
+static float chk_room;
+static int retune;    /* the saved tuning was set aside */
+static int keys_only; /* tuning failed and the player chose to fly by keys */
+static char mic_dev[48]; /* the microphone the tuning was made on */
+
 static int16_t rec_buf[MIC_RATE * REC_SECONDS];
 static int rec_n = -1; /* -1 = not recording */
 static char rec_msg[64];
@@ -61,11 +75,11 @@ static void save(void)
 
     if (!f)
         return;
-    fprintf(f, "SS1 %d %.1f %.1f %d", mic.calibrated, (double)mic.floor_db,
+    fprintf(f, "SS2 %d %.1f %.1f %d", mic.calibrated, (double)mic.floor_db,
             (double)mic.roar_db, unlocked);
     for (int i = 0; i < N_LEVELS; i++)
         fprintf(f, " %d", best[i]);
-    fputc('\n', f);
+    fprintf(f, " %s\n", mic_dev[0] ? mic_dev : "-");
     fclose(f);
 }
 
@@ -80,7 +94,7 @@ static void load(void)
     if (!f)
         return;
     if (fscanf(f, "%7s %d %f %f %d", tag, &cal, &fl, &ro, &unl) == 5 &&
-        !strcmp(tag, "SS1")) {
+        (!strcmp(tag, "SS1") || !strcmp(tag, "SS2"))) {
         int ok = 1;
         for (int i = 0; i < N_LEVELS; i++)
             if (fscanf(f, "%d", &b[i]) != 1 || b[i] < 0 || b[i] > 3)
@@ -90,6 +104,10 @@ static void load(void)
             memcpy(best, b, sizeof best);
             if (cal)
                 mic_calibrate(&mic, fl, ro);
+            /* SS1 files, from before the microphone was noted, have none */
+            if (!strcmp(tag, "SS2") && fscanf(f, "%47s", mic_dev) == 1 &&
+                !strcmp(mic_dev, "-"))
+                mic_dev[0] = 0;
         }
     }
     fclose(f);
@@ -144,6 +162,75 @@ static void rec_finish(void)
 
 /* ---- flow ---- */
 
+/* Which microphone the game is hearing, as a single word for the save file:
+ * the device after "LISTENING ON ", or "" if none. */
+static const char *heard_dev(void)
+{
+    static char dev[48];
+    const char *info = plat_audio_info(), *pre = "LISTENING ON ";
+    size_t i;
+
+    dev[0] = 0;
+    if (strncmp(info, pre, strlen(pre)))
+        return dev;
+    snprintf(dev, sizeof dev, "%s", info + strlen(pre));
+    for (i = 0; dev[i]; i++)
+        if (dev[i] == ' ')
+            dev[i] = '_';
+    return dev;
+}
+
+static void start_cal(int then_play);
+static void start_play(void);
+
+/* Enter on the title screen. */
+static void title_go(void)
+{
+    if (chk == CHK_LISTEN) {
+        chk_then_play = 1; /* go as soon as the listen is over */
+        return;
+    }
+    if (mic_ok && !mic.calibrated && !keys_only)
+        start_cal(1);
+    else
+        start_play();
+}
+
+static void finish_check(void)
+{
+    const char *dev = heard_dev();
+
+    chk = CHK_DONE;
+    if (chk_heard && (mic_check(&mic, chk_room) != MIC_FITS ||
+                      (mic_dev[0] && dev[0] && strcmp(mic_dev, dev)))) {
+        mic.calibrated = 0; /* the stars are kept; only the tuning goes */
+        retune = 1;
+    }
+    if (chk_then_play) {
+        chk_then_play = 0;
+        if (state == S_TITLE)
+            title_go();
+    }
+}
+
+static void update_check(void)
+{
+    if (chk != CHK_LISTEN)
+        return;
+    if (state != S_TITLE) { /* the player went to tune it by hand */
+        chk = CHK_DONE;
+        return;
+    }
+    chk_t++;
+    if (mic_ok && chk_t > CHECK_FROM) {
+        if (!chk_heard || mic.db < chk_room)
+            chk_room = mic.db; /* the quietest moment: talking can't hide it */
+        chk_heard++;
+    }
+    if (chk_heard >= CHECK_UNTIL - CHECK_FROM || chk_t >= CHECK_GIVE_UP)
+        finish_check();
+}
+
 static void start_cal(int then_play)
 {
     state = S_CAL;
@@ -164,6 +251,8 @@ void app_init(void)
     mic_init(&mic);
     load();
     sel = unlocked - 1;
+    if (mic.calibrated)
+        chk = CHK_LISTEN;
 }
 
 int app_running(void) { return running; }
@@ -178,12 +267,9 @@ void app_key(int k)
     case S_TITLE:
         if (k == K_ESC)
             running = 0;
-        else if (k == K_ENTER || k == ' ') {
-            if (mic_ok && !mic.calibrated)
-                start_cal(1);
-            else
-                start_play();
-        } else if ((k == K_LEFT || k == ',') && sel > 0)
+        else if (k == K_ENTER || k == ' ')
+            title_go();
+        else if ((k == K_LEFT || k == ',') && sel > 0)
             sel--;
         else if ((k == K_RIGHT || k == '/') && sel < unlocked - 1)
             sel++;
@@ -215,6 +301,14 @@ void app_key(int k)
                 state = S_SETUP;
         } else if (k == K_ENTER && cal_phase == CAL_FAIL)
             start_cal(cal_then_play);
+        else if (k == ' ' && cal_phase == CAL_FAIL) {
+            /* never stuck: a room or mic that won't tune still plays */
+            keys_only = 1;
+            if (cal_then_play)
+                start_play();
+            else
+                state = S_SETUP;
+        }
         break;
     case S_PLAY:
         if (k == K_ESC)
@@ -253,7 +347,7 @@ static void pump_audio(void)
     if (!mic_ok && rec_n >= 0)
         rec_n = -1;
     kb *= 0.86f;
-    loud = mic_ok ? mic_level(&mic) : 0;
+    loud = mic_ok && !keys_only && mic.calibrated ? mic_level(&mic) : 0;
     if (kb > loud)
         loud = kb;
 }
@@ -262,6 +356,7 @@ void app_update(void)
 {
     tick++;
     pump_audio();
+    update_check();
     switch (state) {
     case S_TITLE:
         title_scroll += 0.8f;
@@ -286,6 +381,8 @@ void app_update(void)
             if (cal_t >= CAL_ROAR_FRAMES) {
                 if (mic_calibrate(&mic, cal_floor, cal_roar)) {
                     cal_phase = CAL_OK;
+                    keys_only = retune = 0;
+                    snprintf(mic_dev, sizeof mic_dev, "%s", heard_dev());
                     save();
                 } else
                     cal_phase = CAL_FAIL;
@@ -504,6 +601,14 @@ static void render_title(void)
     if (!mic_ok)
         gfx_text_center(SW / 2, 130, "NO MICROPHONE: TAP SPACE TO FLY", C_INK,
                         1);
+    else if (chk == CHK_LISTEN && chk_then_play)
+        gfx_text_center(SW / 2, 130, "LISTENING...", C_INK, 1);
+    else if (keys_only)
+        gfx_text_center(SW / 2, 130, "TAP ANY KEY TO FLY. M: TRY THE MIC", C_INK,
+                        1);
+    else if (retune)
+        gfx_text_center(SW / 2, 130, "THE MIC SOUNDS NEW: LET'S LISTEN AGAIN",
+                        C_INK, 1);
     else if (!mic.calibrated)
         gfx_text_center(SW / 2, 130, "FIRST WE LISTEN TO YOUR ROAR", C_INK, 1);
     else
@@ -524,7 +629,8 @@ static void render_play(void)
     snprintf(line, sizeof line, "%d/%d", game.stars, game.n_gates);
     gfx_text(SW - 49, 5, line, C_WHITE, 1);
     if (game.frame < 60 && (game.frame / 8) & 1)
-        shadow_text(SW / 2, 40, mic_ok ? "SHOUT TO FLY!" : "TAP SPACE TO FLY!",
+        shadow_text(SW / 2, 40, mic_ok && !keys_only ? "SHOUT TO FLY!"
+                                                     : "TAP SPACE TO FLY!",
                     C_WHITE, 2);
 }
 
@@ -640,8 +746,9 @@ static void render_cal(void)
         snprintf(line, sizeof line, "QUIET %d DB   ROAR %d DB", (int)cal_floor,
                  (int)cal_roar);
         gfx_text_center(SW / 2, 94, line, C_WHITE, 1);
-        gfx_text_center(SW / 2, 128, "ENTER: TRY AGAIN", C_WHITE, 2);
-        gfx_text_center(SW / 2, 154, "ESC: BACK", C_WHITE, 1);
+        gfx_text_center(SW / 2, 122, "ENTER: TRY AGAIN", C_WHITE, 2);
+        gfx_text_center(SW / 2, 144, "SPACE: FLY WITH KEYS INSTEAD", C_WHITE, 1);
+        gfx_text_center(SW / 2, 156, "ESC: BACK", C_WHITE, 1);
     }
 }
 
